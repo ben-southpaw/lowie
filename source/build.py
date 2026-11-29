@@ -1788,6 +1788,12 @@ def mark(kind, cx, y0, cap=False):
     if kind == "cedilla":
         p = [(cx + 5, 10), (cx + 15, -70), (cx + 110, -100), (cx - 70, -200)]
         return [dotline(p, lambda t: 30 + 22 * math.sin(math.pi * t))], []
+    if kind == "ogonek":              # cx is the right foot; the hook hangs below it, curling right
+        p = [(cx, 20), (cx - 85, -60), (cx - 55, -185), (cx + 55, -160)]
+        return [dotline(p, lambda t: 30 + 22 * math.sin(math.pi * t))], []
+    if kind == "dotaccent":
+        r = 48
+        return [ellipse(cx, y0 + r + 10, r, r)], []
     raise ValueError(kind)
 
 
@@ -1796,7 +1802,10 @@ def accented(base, kind, cap=False):
         shapes, holes, adv, a = base(no_head, no_foot)
         shapes, holes = list(shapes), list(holes)
         top = CAP if cap else P["xh"]
-        if base in (g_i, g_j):             # drop the dot, centre on it
+        if kind == "ogonek":               # hangs from the right foot
+            xs = [p[0] for sh in shapes for p in shape_points(sh) if 0 <= p[1] <= 60]
+            cx = max(xs) - (70 if cap else 45)
+        elif base in (g_i, g_j):           # drop the dot, centre on it
             dot = shapes.pop(1)
             cx = sum(p[0] for p in dot[1]) / len(dot[1])
         else:
@@ -1809,7 +1818,7 @@ def accented(base, kind, cap=False):
 
 
 MARKS = {"acute": "\u0301", "grave": "\u0300", "circumflex": "\u0302", "dieresis": "\u0308",
-         "tilde": "\u0303", "ring": "\u030a", "cedilla": "\u0327"}
+         "tilde": "\u0303", "ring": "\u030a", "cedilla": "\u0327", "ogonek": "\u0328", "dotaccent": "\u0307"}
 ACCENT_SET = {"a": "acute grave circumflex dieresis tilde ring", "e": "acute grave circumflex dieresis",
               "i": "acute grave circumflex dieresis", "o": "acute grave circumflex dieresis tilde",
               "u": "acute grave circumflex dieresis", "y": "acute dieresis", "n": "tilde", "c": "cedilla"}
@@ -1825,6 +1834,123 @@ for _b, _ks in ACCENT_SET.items():
             _table[_name] = accented(_table[_base], _k, _cap)
             BASE[_name] = _base
             CHARS[_name] = _ch
+
+
+# ---------- Polish and Nordic (0.9) ----------
+# Drawn after every other glyph, so the shared dot RNG leaves the older letters exactly as they were.
+
+def shifted(sh, dx):
+    if sh[0] == "multi":
+        return ("multi", [shifted(x, dx) for x in sh[1]])
+    if sh[0] == "stroke":
+        return ("stroke", [(x + dx, y) for x, y in sh[1]], [(x + dx, y) for x, y in sh[2]])
+    if sh[0] == "dotline":
+        return ("dotline", shifted(sh[1], dx), [((x + dx, y), w) for (x, y), w in sh[2]])
+    return (sh[0], [(x + dx, y) for x, y in sh[1]])
+
+
+def g_lslash(no_head, no_foot):
+    shapes, holes, adv, a = g_l(no_head, no_foot)
+    s, st = P["sb"], P["st"]
+    return shapes + [line_stroke(s - 75, 300, s + st + 75, 470, P["thin"] + 14)], holes, adv, a
+
+
+def g_Lslash(no_head, no_foot):
+    shapes, holes, adv, a = g_L(no_head, no_foot)
+    L, stc = 70, P["stc"]
+    return shapes + [line_stroke(L - 70, 260, L + stc + 110, 450, P["thin"] + 18)], holes, adv, a
+
+
+def g_oslash(no_head, no_foot):
+    shapes, holes, adv, a = g_o(no_head, no_foot)
+    rx, xh = P["orx"], P["xh"]
+    cx = 60 + rx
+    return shapes + [line_stroke(cx - rx - 20, -40, cx + rx + 20, xh + 40, P["thin"] + 10)], holes, adv, a
+
+
+def g_Oslash(no_head, no_foot):
+    shapes, holes, adv, a = g_O(no_head, no_foot)
+    rx = P["Orx"]
+    cx = 60 + rx
+    return shapes + [line_stroke(cx - rx - 30, -50, cx + rx + 30, CAP + 40, P["thin"] + 14)], holes, adv, a
+
+
+def g_ae(no_head, no_foot):
+    """a and e run together: the e's bowl starts on the a's stem."""
+    sa, ha, adva, aa = g_a(no_head, True)
+    se, he, adve, ae = g_e(False, no_foot)
+    R = 70 + 150 + P["cn"] // 2
+    dx = R + P["st"] / 2 - 60
+    a = dict(aa)
+    a.update({k: (v[0] + dx, v[1]) if isinstance(v, tuple) else v + dx
+              for k, v in ae.items() if k.startswith("exit")})
+    return list(sa) + [shifted(x, dx) for x in se], list(ha) + [shifted(x, dx) for x in he], dx + adve, a
+
+
+def g_AE(no_head, no_foot):
+    """A's left leg and bar meeting an E whose stem rises to the apex."""
+    stc, t = P["stc"], cap_t()
+    L, ax = 60, 320
+    E, Eh, Eadv, Ea = g_E(no_head, no_foot)
+    dx = ax - 20 - 70 - stc / 2
+    shapes = [line_stroke(L + 20, 0, ax - 10, CAP + 5, cap_thin()), rect(L + 95, 210, ax, 210 + t + 2),
+              rect(L - 40, 0, L + 85, t)] + [shifted(x, dx) for x in E]
+    a = {k: (v[0] + dx, v[1]) if isinstance(v, tuple) else v + dx for k, v in Ea.items()}
+    return shapes, [shifted(x, dx) for x in Eh], dx + Eadv, a
+
+
+def g_Eth(no_head, no_foot):
+    shapes, holes, adv, a = g_D(no_head, no_foot)
+    L, stc, t = 70, P["stc"], cap_t()
+    return shapes + [rect(L - 55, 330, L + stc + 95, 330 + t + 4)], holes, adv, a
+
+
+def g_Thorn(no_head, no_foot):
+    stc, t, so = P["stc"], cap_t(), P["so"]
+    L = 70
+    ucx, ucy, urx, ury = L + stc + 110, 350, 150, 170
+    shapes = [rect(L, 0, L + stc, CAP), rect(L - so, CAP - t, L + stc + so, CAP), rect(L - so, 0, L, t),
+              arc_stroke(ucx, ucy, urx, ury, 90, -90, stress(stc * 1.05, t)),
+              rect(L + stc - 5, ucy + ury - t / 2, ucx, ucy + ury + t / 2),
+              rect(L + stc - 5, ucy - ury - t / 2, ucx, ucy - ury + t / 2)]
+    if not no_foot:
+        shapes.append(rect(L + stc, 0, L + stc + so, t))
+    return shapes, [], ucx + urx + stc / 2 + 50, ca(L + stc - 4, ucx)
+
+
+def g_thorn(no_head, no_foot):
+    """b's ascender and p's descender on one bowl."""
+    sb_, hb, adv, a = g_b(no_head, no_foot)
+    sp, hp, _, _ = g_p(no_head, no_foot)
+    return list(sb_) + list(sp), list(hb) + list(hp), adv, a
+
+
+def g_eth(no_head, no_foot):
+    """A round bowl with a curved ascender and a short crossbar."""
+    shapes, holes, adv, a = g_o(no_head, no_foot)
+    rx, xh, st, thin = P["orx"], P["xh"], P["st"], P["thin"]
+    cx = 60 + rx
+    neck = stroke([(cx + rx * 0.80, xh * 0.55), (cx + rx * 0.95, xh + 90), (cx + rx * 0.35, ASC - 50),
+                   (cx - rx * 0.35, ASC)], lambda t: st - (st - thin) * smooth(0.0, 1.0, t))
+    bar = line_stroke(cx - rx * 0.25, xh + 70, cx + rx * 0.75, xh + 175, thin + 10)
+    return shapes + [neck, bar], holes, adv, a
+
+
+EXTRA_ACCENTS = {"a": "ogonek", "e": "ogonek", "c": "acute", "s": "acute", "z": "acute dotaccent",
+                 "n": "acute"}
+EXTRA_LOWER = {"lslash": g_lslash, "oslash": g_oslash, "ae": g_ae, "eth": g_eth, "thorn": g_thorn}
+EXTRA_CAPS = {"Lslash": g_Lslash, "Oslash": g_Oslash, "AE": g_AE, "Eth": g_Eth, "Thorn": g_Thorn}
+CHARS.update({"lslash": "\u0142", "oslash": "\u00f8", "ae": "\u00e6", "eth": "\u00f0", "thorn": "\u00fe",
+              "Lslash": "\u0141", "Oslash": "\u00d8", "AE": "\u00c6", "Eth": "\u00d0", "Thorn": "\u00de"})
+BASE.update({"oslash": "o", "eth": "o", "thorn": "b", "lslash": "l"})   # join like these
+for _b, _ks in EXTRA_ACCENTS.items():
+    for _k in _ks.split():
+        for _base, _src, _dst, _cap in ((_b, LOWER, EXTRA_LOWER, False), (_b.upper(), CAPS, EXTRA_CAPS, True)):
+            _name = _base + _k
+            _dst[_name] = accented(_src[_base], _k, _cap)
+            BASE[_name] = _base
+            CHARS[_name] = unicodedata.normalize("NFC", _base + MARKS[_k])
+
 # suffix: (entry kind, has exit). Entry kind matches the exit of the letter before.
 FORMS = {"": (None, False), ".init": (None, True), ".medi": ("low", True), ".fina": ("low", False),
          ".medih": ("high", True), ".finah": ("high", False)}
@@ -1892,7 +2018,7 @@ def draw(fn, entry, exit_, kind="low"):
     return pen.glyph(dropImpliedOnCurves=True), adv
 
 
-VERSION = "0.8"
+VERSION = "0.9"
 RELEASE = ["Poke", "Poke Shaded", "Poke Line"]
 COPYRIGHT = "Copyright 2026 Ben Dryden"
 WIN_ASCENT, WIN_DESCENT = 940, 300
@@ -1938,6 +2064,22 @@ def build(name, release=False):
         glyphs[gname], adv = draw(globals()["g_" + gname], None, False)
         metrics[gname] = (adv, 0)
         order.append(gname)
+    # Polish and Nordic letters last (see EXTRA_LOWER), so older glyphs keep their dots.
+    extra = dict(EXTRA_LOWER)
+    extra.update({c + ".lo": EXTRA_LOWER[c] for c in EXTRA_LOWER if exit_kind(c) == "high"})
+    for gname, fn in extra.items():
+        for suf, (entry, exit_) in FORMS.items():
+            glyphs[gname + suf], adv = draw(fn, entry, exit_, exit_kind(gname))
+            metrics[gname + suf] = (adv, 0)
+            order.append(gname + suf)
+    for gname, fn in EXTRA_CAPS.items():
+        for suf, exit_ in (("", False), (".init", True)):
+            glyphs[gname + suf], adv = draw(fn, None, exit_)
+            metrics[gname + suf] = (adv, 0)
+            order.append(gname + suf)
+    alts += [c for c in EXTRA_LOWER if exit_kind(c) == "high"]
+    letters.update(extra)
+    caps = {**CAPS, **EXTRA_CAPS}
     for gname, g in glyphs.items():
         g.recalcBounds(glyphs)
         metrics[gname] = (metrics[gname][0], getattr(g, "xMin", 0))
@@ -1946,7 +2088,7 @@ def build(name, release=False):
     family = fam + " " + name
     fb = FontBuilder(UPM, isTTF=True)
     fb.setupGlyphOrder(order)
-    cmap = {ord(CHARS.get(c, c)): c for c in list(LOWER) + list(CAPS)}
+    cmap = {ord(CHARS.get(c, c)): c for c in list(LOWER) + list(EXTRA_LOWER) + list(caps)}
     cmap[32] = cmap[0xA0] = "space"          # no-break space shares the space glyph
     cmap.update({ord(ch): gname for gname, ch in OTHER.items()})
     fb.setupCharacterMap(cmap)
@@ -2000,8 +2142,8 @@ def build(name, release=False):
     @fina = [{cls(".fina")}];
     @medih = [{cls(".medih")}];
     @finah = [{cls(".finah")}];
-    @caps = [{cls("", CAPS)}];
-    @capsinit = [{cls(".init", CAPS)}];
+    @caps = [{cls("", caps)}];
+    @capsinit = [{cls(".init", caps)}];
     @lowout = [{out(low)} @capsinit];
     {"@highout = [" + out(high) + "];" if high else ""}
     {ss01}
@@ -2017,9 +2159,9 @@ def build(name, release=False):
     # Kerning, only between glyphs that never join (see kern.py).
     lower = set(letters)
     base = lambda n: n.split(".")[0] + (".lo" if ".lo" in n else "")
-    lefts = list(CAPS) + [c + s for c in letters for s in ("", ".fina", ".finah")] + list(OTHER)
-    rights = [c + s for c in CAPS for s in ("", ".init")] + [c + s for c in letters for s in ("", ".init")] + list(OTHER)
-    skip = lambda l, r: base(r) in lower and (base(l) in lower or l in CAPS)
+    lefts = list(caps) + [c + s for c in letters for s in ("", ".fina", ".finah")] + list(OTHER)
+    rights = [c + s for c in caps for s in ("", ".init")] + [c + s for c in letters for s in ("", ".init")] + list(OTHER)
+    skip = lambda l, r: base(r) in lower and (base(l) in lower or l in caps)
     pairs = kern.kerning(glyphs, {n: m[0] for n, m in metrics.items()}, lefts, rights, skip)
     fea += kern.feature(pairs)
     addOpenTypeFeaturesFromString(fb.font, fea)

@@ -46,7 +46,8 @@ def gap(rgap_l, left_r):
     return best
 
 
-ACCENTS = ("acute", "grave", "circumflex", "dieresis", "tilde", "ring", "cedilla")
+ACCENTS = ("acute", "grave", "circumflex", "dieresis", "tilde", "ring", "cedilla", "ogonek", "dotaccent",
+           "acutedotaccent")
 QUOTES = {"quoteright", "quoteleft", "quotedblright", "quotedblleft", "quotesingle", "quotedbl"}
 # Glyphs whose right side leaves room (their neighbour can tuck in), and whose left side does.
 OPEN_RIGHT = set("TVWYAPFLKXR" "rvwyfkx") | QUOTES | {"seven", "one", "slash"}

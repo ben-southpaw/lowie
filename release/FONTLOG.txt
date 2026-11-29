@@ -36,6 +36,12 @@ and skia-pathops.
 Changelog
 ---------
 
+0.9 (2026-11-27)
+- Polish and Nordic letters: ą ę ć ś ź ż ń ł æ ø ð þ and their capitals.
+  Lowie now covers Polish, Danish, Norwegian, Icelandic, Faroese, Swedish
+  and Finnish (checked with Hyperglot). The new lowercase join like the rest.
+  Every older letter, dot and join is unchanged.
+
 0.8 (2026-11-27)
 - Kerning. Pairs that never join are now kerned from the dot outlines:
   capitals (AV, LT, WA), letters next to punctuation (T. P, y. r,),

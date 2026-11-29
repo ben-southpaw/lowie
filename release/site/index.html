@@ -81,7 +81,7 @@ html, body { height: 100%; background: var(--paper); color: var(--ink); font: 14
       <li><b>The Jewish Bride</b>, Rembrandt van Rijn, c. 1665. Rijksmuseum, Amsterdam</li>
       <li><b>The Musicians</b>, Caravaggio, 1597. The Met, New York</li>
       <li><b>The Fall of Man</b>, Cornelis van Haarlem, 1592. Rijksmuseum, Amsterdam</li>
-      <li>Paintings in the public domain. Lowie 0.8 © 2026 Ben Dryden, <a href="OFL.txt" style="color:inherit">SIL Open Font License 1.1</a>.</li>
+      <li>Paintings in the public domain. Lowie 0.9 © 2026 Ben Dryden, <a href="OFL.txt" style="color:inherit">SIL Open Font License 1.1</a>.</li>
     </ol>
   </section>
 </main></div>
@@ -89,21 +89,35 @@ html, body { height: 100%; background: var(--paper); color: var(--ink); font: 14
 <script>
 /* ---------- smooth horizontal scroll ---------- */
 const s = document.getElementById("s"), bar = document.getElementById("p");
-const ease = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.35 : 0.085;
-let target = 0, cur = 0, max = 0;
-const measure = () => { const e = s.lastElementChild; max = Math.max(0, e.offsetLeft + e.offsetWidth - innerWidth); target = Math.min(target, max); };
+const still = matchMedia("(prefers-reduced-motion: reduce)");   // reduced motion: jump, no parallax, no glide
+let target = 0, cur = 0, max = 0, vel = 0, dirty = true;
+const imgs = [...s.querySelectorAll(".img img")].map(el => ({ el, x: 0, w: 0, last: NaN }));
+const measure = () => {                        // panel positions read once here, not every frame
+  const e = s.lastElementChild; max = Math.max(0, e.offsetLeft + e.offsetWidth - innerWidth); target = Math.min(target, max);
+  for (const im of imgs) { const p = im.el.closest(".panel"); im.x = p.offsetLeft; im.w = p.offsetWidth; im.last = NaN; }
+  dirty = true;
+};
 addEventListener("resize", measure); addEventListener("load", measure); measure();
-const imgs = [...s.querySelectorAll(".img img")];
+still.addEventListener?.("change", () => { for (const im of imgs) { im.el.style.transform = ""; im.last = NaN; } dirty = true; });
 const clampT = v => Math.max(0, Math.min(max, v));
-addEventListener("wheel", e => { target = clampT(target + e.deltaY + e.deltaX); e.preventDefault(); }, { passive: false });
+addEventListener("wheel", e => {               // same feel for mouse wheels (lines, big steps) and trackpads (pixels, small steps)
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerWidth : 1;
+  const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * unit;
+  vel = 0; target = clampT(target + Math.max(-160, Math.min(160, d))); e.preventDefault();
+}, { passive: false });
 addEventListener("keydown", e => {
   if (document.activeElement.isContentEditable) return;
   const step = { ArrowRight: 200, ArrowDown: 200, ArrowLeft: -200, ArrowUp: -200, PageDown: innerWidth, PageUp: -innerWidth, " ": innerWidth, Home: -1e9, End: 1e9 }[e.key];
   if (step) { target = clampT(target + step); e.preventDefault(); }
 });
-let tx = null;
-addEventListener("touchstart", e => tx = e.touches[0].clientX, { passive: true });
-addEventListener("touchmove", e => { const x = e.touches[0].clientX; target = clampT(target + (tx - x) * 1.4); tx = x; }, { passive: true });
+let tx = null, tt = 0, tv = 0;                 // touch: follow the finger, then glide on with its speed
+addEventListener("touchstart", e => { tx = e.touches[0].clientX; tt = performance.now(); tv = vel = 0; }, { passive: true });
+addEventListener("touchmove", e => {
+  const x = e.touches[0].clientX, now = performance.now(), d = (tx - x) * 1.4;
+  target = clampT(target + d);
+  tv = 0.8 * (d / Math.max(1, now - tt)) + 0.2 * tv; tx = x; tt = now;
+}, { passive: true });
+addEventListener("touchend", () => { if (!still.matches && performance.now() - tt < 80) vel = tv; }, { passive: true });
 addEventListener("focusin", e => {             // keyboard focus on a link at the end brings it into view
   const p = e.target.closest(".panel"); if (p) target = clampT(p.offsetLeft + p.offsetWidth - innerWidth);
 });
@@ -126,17 +140,29 @@ document.fonts.ready.then(fitTester); fitTester();
 function focusEnd() { typ.focus({ preventScroll: true }); const r = document.createRange(); r.selectNodeContents(typ); r.collapse(false); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
 
 /* ---------- frame loop ---------- */
-(function tick() {
+let then = performance.now();
+(function tick(now) {
+  now = now || performance.now();
+  const f = Math.min(4, (now - then) / (1000 / 60)); then = now;   // frames at 60 Hz, so 120 Hz screens feel the same
   if (!armed && max && cur > max - innerWidth * 0.3) { armed = true; if (matchMedia("(hover: hover)").matches) focusEnd(); }
-  cur += (target - cur) * ease;
-  if (Math.abs(target - cur) < 0.05) cur = target;
-  s.style.transform = `translate3d(${-cur}px,0,0)`;
-  for (const im of imgs) {                     // slight parallax inside each frame
-    const r = im.parentElement.getBoundingClientRect();
-    if (r.right < 0 || r.left > innerWidth) continue;
-    im.style.transform = `translate3d(${(r.left + r.width / 2 - innerWidth / 2) / innerWidth * -4}%,0,0)`;
+  if (vel) {                                   // touch glide, slowing to a stop
+    target = clampT(target + vel * f * 16.7); vel *= Math.pow(0.94, f);
+    if (Math.abs(vel) < 0.02 || target === 0 || target === max) vel = 0;
   }
-  bar.style.width = (max ? cur / max * 100 : 0) + "%";
+  const prev = cur;
+  cur = still.matches ? target : cur + (target - cur) * (1 - Math.pow(1 - 0.085, f));
+  if (Math.abs(target - cur) < 0.05) cur = target;
+  if (cur !== prev || dirty) {                 // write nothing while the strip is at rest
+    dirty = false;
+    s.style.transform = `translate3d(${-cur}px,0,0)`;
+    if (!still.matches) for (const im of imgs) {   // slight parallax inside each frame
+      const left = im.x - cur;
+      if (left + im.w < 0 || left > innerWidth) continue;
+      const v = ((left + im.w / 2 - innerWidth / 2) / innerWidth * -4).toFixed(2);
+      if (v !== im.last) { im.el.style.transform = `translate3d(${v}%,0,0)`; im.last = v; }
+    }
+    bar.style.width = (max ? cur / max * 100 : 0) + "%";
+  }
   requestAnimationFrame(tick);
 })();
 </script>
