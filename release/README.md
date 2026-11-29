@@ -39,7 +39,7 @@ Lowie has one weight. On headings set `font-weight: 400; font-synthesis: none;`,
 ## Good to know
 
 - Lowie is a display font. Use it at 30px and above; below that the dots merge into grey.
-- Files are large (0.8 to 1 MB per style as WOFF2), because every dot is its own shape. Fine for headings and print, heavy for body text on a website.
+- Files are large (1 to 1.2 MB per style as WOFF2), because every dot is its own shape. Fine for headings and print, heavy for body text on a website.
 
 ## Characters
 
