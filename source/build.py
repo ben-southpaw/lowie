@@ -1792,8 +1792,10 @@ def mark(kind, cx, y0, cap=False):
         p = [(cx, 20), (cx - 85, -60), (cx - 55, -185), (cx + 55, -160)]
         return [dotline(p, lambda t: 30 + 22 * math.sin(math.pi * t))], []
     if kind == "dotaccent":
-        r = 48
-        return [ellipse(cx, y0 + r + 10, r, r)], []
+        y = y0 + 58                   # a solid poked dot, so it does not read as a ring
+        ring = [(cx + 33 * math.cos(math.tau * i / 24), y + 33 * math.sin(math.tau * i / 24)) for i in range(24)]
+        # one dot in the middle, then once round it
+        return [("dotline", ellipse(cx, y, 52, 52), [(q, 1) for q in [(cx, y)] + ring])], []
     raise ValueError(kind)
 
 
@@ -1849,23 +1851,28 @@ def shifted(sh, dx):
     return (sh[0], [(x + dx, y) for x, y in sh[1]])
 
 
+def slash_w():
+    """Slash weight: two rows of dots in Poke, where one row is lost against the stem."""
+    return P["thin"] + (30 if P["dot"] >= 24 else 8)
+
+
 def g_lslash(no_head, no_foot):
     shapes, holes, adv, a = g_l(no_head, no_foot)
     s, st = P["sb"], P["st"]
-    return shapes + [line_stroke(s - 75, 300, s + st + 75, 470, P["thin"] + 14)], holes, adv, a
+    return shapes + [dotline_line(s - 85, 375, s + st + 85, 545, slash_w())], holes, adv, a
 
 
 def g_Lslash(no_head, no_foot):
     shapes, holes, adv, a = g_L(no_head, no_foot)
     L, stc = 70, P["stc"]
-    return shapes + [line_stroke(L - 70, 260, L + stc + 110, 450, P["thin"] + 18)], holes, adv, a
+    return shapes + [dotline_line(L - 45, 275, L + stc + 115, 450, slash_w())], holes, adv, a
 
 
 def g_oslash(no_head, no_foot):
     shapes, holes, adv, a = g_o(no_head, no_foot)
     rx, xh = P["orx"], P["xh"]
     cx = 60 + rx
-    return shapes + [line_stroke(cx - rx - 20, -40, cx + rx + 20, xh + 40, P["thin"] + 10)], holes, adv, a
+    return shapes + [dotline_line(cx - rx - 30, -70, cx + rx + 30, xh + 70, slash_w())], holes, adv, a
 
 
 def g_Oslash(no_head, no_foot):
@@ -1890,7 +1897,7 @@ def g_ae(no_head, no_foot):
 def g_AE(no_head, no_foot):
     """A's left leg and bar meeting an E whose stem rises to the apex."""
     stc, t = P["stc"], cap_t()
-    L, ax = 60, 320
+    L, ax = 60, 365
     E, Eh, Eadv, Ea = g_E(no_head, no_foot)
     dx = ax - 20 - 70 - stc / 2
     shapes = [line_stroke(L + 20, 0, ax - 10, CAP + 5, cap_thin()), rect(L + 95, 210, ax, 210 + t + 2),
@@ -2018,7 +2025,7 @@ def draw(fn, entry, exit_, kind="low"):
     return pen.glyph(dropImpliedOnCurves=True), adv
 
 
-VERSION = "0.9"
+VERSION = "0.9.1"
 RELEASE = ["Poke", "Poke Shaded", "Poke Line"]
 COPYRIGHT = "Copyright 2026 Ben Dryden"
 WIN_ASCENT, WIN_DESCENT = 940, 300

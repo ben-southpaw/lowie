@@ -46,13 +46,15 @@ def gap(rgap_l, left_r):
     return best
 
 
-ACCENTS = ("acute", "grave", "circumflex", "dieresis", "tilde", "ring", "cedilla", "ogonek", "dotaccent",
-           "acutedotaccent")
+ACCENTS = ("acute", "grave", "circumflex", "dieresis", "tilde", "ring", "cedilla", "ogonek", "dotaccent")
 QUOTES = {"quoteright", "quoteleft", "quotedblright", "quotedblleft", "quotesingle", "quotedbl"}
 # Glyphs whose right side leaves room (their neighbour can tuck in), and whose left side does.
 OPEN_RIGHT = set("TVWYAPFLKXR" "rvwyfkx") | QUOTES | {"seven", "one", "slash"}
 OPEN_LEFT = set("AJTVWYX") | QUOTES | {"period", "comma", "ellipsis", "colon", "semicolon", "slash",
                                          "four", "one"}
+# Slashes that stick out, and compounds that end or start like an open capital.
+OPEN_RIGHT |= {"Lslash", "Oslash", "Thorn"}
+OPEN_LEFT |= {"Lslash", "Oslash", "AE"}
 
 
 def letter(name):

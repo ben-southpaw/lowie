@@ -36,6 +36,11 @@ and skia-pathops.
 Changelog
 ---------
 
+0.9.1 (2026-12-01)
+- Redrawn: a solid dot on ż Ż, clearer slashes on ł Ł ø, more room in Æ.
+- Kerning now covers Ł Ø Þ Æ (ÞŁ and Ø before a capital were too tight).
+- Every letter from 0.8 is unchanged.
+
 0.9 (2026-11-27)
 - Polish and Nordic letters: ą ę ć ś ź ż ń ł æ ø ð þ and their capitals.
   Lowie now covers Polish, Danish, Norwegian, Icelandic, Faroese, Swedish
