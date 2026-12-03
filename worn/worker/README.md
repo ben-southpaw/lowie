@@ -24,4 +24,6 @@ npx wrangler login
 npx wrangler deploy
 ```
 
-Put the deployed URL in the `lowie-api` meta tag at the top of `../index.html`. The Pages workflow on `main` builds the page into the specimen site at `/worn/`.
+Put the deployed URL in the `lowie-api` meta tag at the top of `../index.html`.
+
+Parked since 2026-12-03: the page is no longer built into the site or linked from it. The worker is still deployed. To bring it back, restore the "Add Lowie Worn at /worn/" step in `.github/workflows/pages.yml` (see git history).
