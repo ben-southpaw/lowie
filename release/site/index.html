@@ -14,7 +14,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Lowie tattooed in hand-poke dots on the lower back of Ingres' Grande Odalisque">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" as="image" href="img/odalisque.webp" type="image/webp" fetchpriority="high">
+<link rel="preload" as="image" href="img/odalisque.webp" type="image/webp" fetchpriority="high" media="not all and (max-aspect-ratio: 11/15)">
+<link rel="preload" as="image" href="img/odalisque-m.webp" type="image/webp" fetchpriority="high" media="(max-aspect-ratio: 11/15)">
 <link rel="preload" as="image" href="img/pearl.webp" type="image/webp">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&display=swap">
@@ -64,13 +65,16 @@ html, body { height: 100%; background: var(--paper); color: var(--ink); font: 14
 .progress { position: fixed; left: 0; bottom: 0; height: 2px; background: var(--ink); width: 0; z-index: 6; }
 @media (max-width: 640px) { .credits { columns: 1; } .end { padding-top: 10vh; } }
 @media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+/* Touch screens: no parallax, so the paintings need no layers of their own; the page owns the swipe. */
+@media (pointer: coarse) { .img img { will-change: auto; } .js .view { touch-action: pinch-zoom; } }
+.loaded::before { display: none; }   /* drop the blurred placeholder once the painting is in */
 </style>
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
 <h1 hidden>Lowie</h1>
 <div class="view"><main class="strip" id="s">
-  <section class="panel open ph-odalisque"><picture><source srcset="img/odalisque.webp" type="image/webp"><img src="img/odalisque.jpg" alt="Lowie tattooed on the lower back of Ingres' Grande Odalisque" fetchpriority="high"></picture></section>
+  <section class="panel open ph-odalisque"><picture><source media="(max-aspect-ratio: 11/15)" srcset="img/odalisque-m.webp" type="image/webp"><source media="(max-aspect-ratio: 11/15)" srcset="img/odalisque-m.jpg"><source srcset="img/odalisque.webp" type="image/webp"><img src="img/odalisque.jpg" alt="Lowie tattooed on the lower back of Ingres' Grande Odalisque" fetchpriority="high"></picture></section>
   <section class="panel ph-pearl img"><picture><source srcset="img/pearl.webp" type="image/webp"><img src="img/pearl.jpg" alt="sorry and two teardrops tattooed on the cheek of Vermeer's Girl with a Pearl Earring" fetchpriority="high"></picture></section>
   <section class="panel ph-milkmaid img"><picture><source srcset="img/milkmaid.webp" type="image/webp"><img src="img/milkmaid.jpg" alt="Motörhead tattooed on the forearm of Vermeer's Milkmaid"></picture></section>
   <section class="panel ph-socrates img wide"><picture><source srcset="img/socrates.webp" type="image/webp"><img src="img/socrates.jpg" alt="no regrets tattooed on the chest of David's Socrates"></picture></section>
@@ -97,6 +101,7 @@ html, body { height: 100%; background: var(--paper); color: var(--ink); font: 14
 /* ---------- smooth horizontal scroll ---------- */
 const s = document.getElementById("s"), bar = document.getElementById("p");
 const still = matchMedia("(prefers-reduced-motion: reduce)");   // reduced motion: jump, no parallax, no glide
+const touchy = matchMedia("(pointer: coarse)").matches;          // phones and tablets: no parallax, strip follows the finger
 let target = 0, cur = 0, max = 0, vel = 0, dirty = true;
 const imgs = [...s.querySelectorAll(".img img")].map(el => ({ el, x: 0, w: 0, last: NaN }));
 const measure = () => {                        // panel positions read once here, not every frame
@@ -117,20 +122,26 @@ addEventListener("keydown", e => {
   const step = { ArrowRight: 200, ArrowDown: 200, ArrowLeft: -200, ArrowUp: -200, PageDown: innerWidth, PageUp: -innerWidth, " ": innerWidth, Home: -1e9, End: 1e9 }[e.key];
   if (step) { target = clampT(target + step); e.preventDefault(); }
 });
-let tx = null, tt = 0, tv = 0;                 // touch: follow the finger, then glide on with its speed
-addEventListener("touchstart", e => { tx = e.touches[0].clientX; tt = performance.now(); tv = vel = 0; }, { passive: true });
+let tx = null, ty = 0, tt = 0, tv = 0, held = false;   // touch: the strip sits under the finger, then glides on with its speed
+addEventListener("touchstart", e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; tt = performance.now(); tv = vel = 0; held = true; }, { passive: true });
 addEventListener("touchmove", e => {
-  const x = e.touches[0].clientX, now = performance.now(), d = (tx - x) * 1.4;
+  const x = e.touches[0].clientX, y = e.touches[0].clientY, now = performance.now();
+  const dx = tx - x, dy = ty - y, d = Math.abs(dx) >= Math.abs(dy) ? dx : dy;   // a sideways or an up/down swipe both move the strip
   target = clampT(target + d);
-  tv = 0.8 * (d / Math.max(1, now - tt)) + 0.2 * tv; tx = x; tt = now;
+  tv = 0.8 * (d / Math.max(1, now - tt)) + 0.2 * tv; tx = x; ty = y; tt = now;
 }, { passive: true });
-addEventListener("touchend", () => { if (!still.matches && performance.now() - tt < 80) vel = tv; }, { passive: true });
+const release = () => { held = false; if (!still.matches && performance.now() - tt < 80) vel = tv; };
+addEventListener("touchend", release, { passive: true }); addEventListener("touchcancel", release, { passive: true });
 addEventListener("focusin", e => {             // keyboard focus on a link at the end brings it into view
   const p = e.target.closest(".panel"); if (p) target = clampT(p.offsetLeft + p.offsetWidth - innerWidth);
 });
 
 /* decode every painting once loaded, so none decodes mid-scroll */
 addEventListener("load", () => { for (const im of document.querySelectorAll("picture img")) im.decode?.().catch(() => {}); });
+for (const im of document.querySelectorAll("picture img")) {   // each placeholder goes once its painting has loaded
+  const done = () => im.closest(".panel").classList.add("loaded");
+  im.complete && im.naturalWidth ? done() : im.addEventListener("load", done, { once: true });
+}
 
 /* ---------- tester ---------- */
 const typ = document.getElementById("type"), tester = document.querySelector(".tester");
@@ -157,12 +168,12 @@ let then = performance.now();
     if (Math.abs(vel) < 0.02 || target === 0 || target === max) vel = 0;
   }
   const prev = cur;
-  cur = still.matches ? target : cur + (target - cur) * (1 - Math.pow(1 - 0.085, f));
+  cur = still.matches || held ? target : cur + (target - cur) * (1 - Math.pow(1 - (vel ? 0.35 : 0.085), f));
   if (Math.abs(target - cur) < 0.05) cur = target;
   if (cur !== prev || dirty) {                 // write nothing while the strip is at rest
     dirty = false;
     s.style.transform = `translate3d(${-cur}px,0,0)`;
-    if (!still.matches) for (const im of imgs) {   // slight parallax inside each frame
+    if (!still.matches && !touchy) for (const im of imgs) {   // slight parallax inside each frame (desktop only)
       const left = im.x - cur;
       if (left + im.w < 0 || left > innerWidth) continue;
       const v = ((left + im.w / 2 - innerWidth / 2) / innerWidth * -4).toFixed(2);
